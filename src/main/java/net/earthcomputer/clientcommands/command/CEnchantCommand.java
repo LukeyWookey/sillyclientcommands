@@ -13,7 +13,6 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -36,9 +35,9 @@ public class CEnchantCommand {
 
     private static final Flag<Boolean> FLAG_SIMULATE = Flag.ofFlag("simulate").build();
 
-    public static void register(CommandDispatcher<FabricClientCommandSource> dispatcher, CommandBuildContext context) {
-        var cenchant = dispatcher.register(literal("cenchant")
-            .then(argument("itemAndEnchantmentsPredicate", itemAndEnchantmentsPredicate(context).withEnchantmentPredicate(CEnchantCommand::enchantmentPredicate).constrainMaxLevel())
+    public static void register(CommandDispatcher<FabricClientCommandSource> dispatcher) {
+        var cenchant = dispatcher.register(command("enchant")
+            .then(argument("itemAndEnchantmentsPredicate", itemAndEnchantmentsPredicate().withEnchantmentPredicate(CEnchantCommand::enchantmentPredicate).constrainMaxLevel())
                     .executes(ctx -> cenchant(ctx.getSource(), getItemAndEnchantmentsPredicate(ctx, "itemAndEnchantmentsPredicate")))));
         FLAG_SIMULATE.addToCommand(dispatcher, cenchant, ctx -> true);
     }
@@ -51,7 +50,7 @@ public class CEnchantCommand {
         } else {
             inEnchantingTable = ench.is(EnchantmentTags.IN_ENCHANTING_TABLE);
         }
-        return inEnchantingTable && (item == Items.BOOK || ench.value().canEnchant(new ItemStack(item)));
+        return inEnchantingTable && (item == Items.BOOK || ench.value().isPrimaryItem(new ItemStack(item)));
     }
 
     private static int cenchant(FabricClientCommandSource source, ItemAndEnchantmentsPredicate itemAndEnchantmentsPredicate) throws CommandSyntaxException {
@@ -67,7 +66,7 @@ public class CEnchantCommand {
             Component component = Component.translatable("commands.cenchant.uncracked")
                     .withStyle(ChatFormatting.RED)
                     .append(" ")
-                    .append(CComponentUtil.getCommandTextComponent("commands.client.crack", "/ccrackrng"));
+                    .append(CComponentUtil.getCommandTextComponent("commands.client.crack", "/" + commandName("crackrng")));
             source.sendFeedback(component);
             return Command.SINGLE_SUCCESS;
         }
@@ -89,7 +88,7 @@ public class CEnchantCommand {
                     if (Configs.playerCrackState != PlayerRandCracker.CrackState.CRACKED) {
                         MutableComponent help = Component.translatable("commands.cenchant.help.uncrackedPlayerSeed")
                             .append(" ")
-                            .append(CComponentUtil.getCommandTextComponent("commands.client.crack", "/ccrackrng"));
+                            .append(CComponentUtil.getCommandTextComponent("commands.client.crack", "/" + commandName("crackrng")));
                         sendHelp(help);
                     }
                 } else {
@@ -112,7 +111,7 @@ public class CEnchantCommand {
 
         source.sendFeedback(Component.translatable("commands.cenchant.success")
             .append(" ")
-            .append(CComponentUtil.getCommandTextComponent("commands.client.cancel", "/ctask stop " + taskName)));
+            .append(CComponentUtil.getCancelTaskTextComponent(taskName)));
 
         return Command.SINGLE_SUCCESS;
     }

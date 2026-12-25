@@ -4,6 +4,7 @@ import com.google.common.base.Suppliers;
 import dev.xpple.betterconfig.api.BetterConfigAPI;
 import dev.xpple.betterconfig.api.Config;
 import dev.xpple.betterconfig.api.ModConfig;
+import net.earthcomputer.clientcommands.command.ClientCommandHelper;
 import net.earthcomputer.clientcommands.command.ReplyCommand;
 import net.earthcomputer.clientcommands.features.ChorusManipulation;
 import net.earthcomputer.clientcommands.features.EnchantmentCracker;
@@ -12,7 +13,6 @@ import net.earthcomputer.clientcommands.features.PlayerRandCracker;
 import net.earthcomputer.clientcommands.features.ServerBrandManager;
 import net.earthcomputer.clientcommands.util.MultiVersionCompat;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 import net.minecraft.util.StringRepresentable;
 
 import java.util.Locale;
@@ -24,6 +24,9 @@ public class Configs {
     public static void save() {
         CONFIG_REF.get().save();
     }
+
+    @Config(readOnly = true)
+    public static boolean donationMessage = true;
 
     @Config(readOnly = true, temporary = true)
     public static double calcAnswer = 0;
@@ -59,7 +62,7 @@ public class Configs {
         }
     }
 
-    @Config(onChange = "onChangeFishingManipulation", temporary = true, condition = "conditionLessThan1_20")
+    @Config(onChange = "onChangeFishingManipulation", temporary = true, condition = "conditionFishingManipulation")
     public static FishingManipulation fishingManipulation = FishingManipulation.OFF;
     private static void onChangeFishingManipulation(FishingManipulation oldFishingManipulation, FishingManipulation fishingManipulation) {
         if (fishingManipulation.isEnabled()) {
@@ -81,7 +84,7 @@ public class Configs {
         return maxEnchantItemThrows;
     }
     public static void setMaxEnchantItemThrows(int maxEnchantItemThrows) {
-        Configs.maxEnchantItemThrows = Mth.clamp(maxEnchantItemThrows, 0, 1000000);
+        Configs.maxEnchantItemThrows = Math.clamp(maxEnchantItemThrows, 0, 1000000);
     }
 
     @Config(setter = @Config.Setter("setMinEnchantBookshelves"), temporary = true)
@@ -90,7 +93,7 @@ public class Configs {
         return minEnchantBookshelves;
     }
     public static void setMinEnchantBookshelves(int minEnchantBookshelves) {
-        Configs.minEnchantBookshelves = Mth.clamp(minEnchantBookshelves, 0, 15);
+        Configs.minEnchantBookshelves = Math.clamp(minEnchantBookshelves, 0, 15);
         Configs.maxEnchantBookshelves = Math.max(Configs.maxEnchantBookshelves, Configs.minEnchantBookshelves);
     }
 
@@ -100,7 +103,7 @@ public class Configs {
         return maxEnchantBookshelves;
     }
     public static void setMaxEnchantBookshelves(int maxEnchantBookshelves) {
-        Configs.maxEnchantBookshelves = Mth.clamp(maxEnchantBookshelves, 0, 15);
+        Configs.maxEnchantBookshelves = Math.clamp(maxEnchantBookshelves, 0, 15);
         Configs.minEnchantBookshelves = Math.min(Configs.minEnchantBookshelves, Configs.maxEnchantBookshelves);
     }
 
@@ -110,7 +113,7 @@ public class Configs {
         return minEnchantLevels;
     }
     public static void setMinEnchantLevels(int minEnchantLevels) {
-        Configs.minEnchantLevels = Mth.clamp(minEnchantLevels, 1, 30);
+        Configs.minEnchantLevels = Math.clamp(minEnchantLevels, 1, 30);
         Configs.maxEnchantLevels = Math.max(Configs.maxEnchantLevels, Configs.minEnchantLevels);
     }
 
@@ -122,7 +125,7 @@ public class Configs {
     }
 
     public static void setMaxEnchantSlot(int maxEnchantSlot) {
-        Configs.maxEnchantSlot = Mth.clamp(maxEnchantSlot, 1, 3);
+        Configs.maxEnchantSlot = Math.clamp(maxEnchantSlot, 1, 3);
     }
 
     @Config(setter = @Config.Setter("setMaxEnchantLevels"), temporary = true)
@@ -131,7 +134,7 @@ public class Configs {
         return maxEnchantLevels;
     }
     public static void setMaxEnchantLevels(int maxEnchantLevels) {
-        Configs.maxEnchantLevels = Mth.clamp(maxEnchantLevels, 1, 30);
+        Configs.maxEnchantLevels = Math.clamp(maxEnchantLevels, 1, 30);
         Configs.minEnchantLevels = Math.min(Configs.minEnchantLevels, Configs.maxEnchantLevels);
     }
 
@@ -150,7 +153,7 @@ public class Configs {
         return maxChorusItemThrows;
     }
     public static void setMaxChorusItemThrows(int maxChorusItemThrows) {
-        Configs.maxChorusItemThrows = Mth.clamp(maxChorusItemThrows, 0, 1000000);
+        Configs.maxChorusItemThrows = Math.clamp(maxChorusItemThrows, 0, 1000000);
     }
 
     @Config(temporary = true)
@@ -168,8 +171,10 @@ public class Configs {
     @Config
     public static float itemThrowsPerTick = 1;
 
-    public static boolean conditionLessThan1_20() {
-        return MultiVersionCompat.INSTANCE.getProtocolVersion() < MultiVersionCompat.V1_20;
+    // before 1.9, the fishing loot was generated using the level's random, which can't be manipulated
+    public static boolean conditionFishingManipulation() {
+        int protocolVersion = MultiVersionCompat.INSTANCE.getProtocolVersion();
+        return protocolVersion >= MultiVersionCompat.V1_9 && protocolVersion < MultiVersionCompat.V1_20;
     }
 
     public static boolean conditionLessThan1_21() {
@@ -195,4 +200,26 @@ public class Configs {
 
     @Config(readOnly = true)
     public static int overriddenFps = 0;
+
+    @Config
+    public static boolean disableFriendsOnlyChatRestriction = false;
+
+    @Config(setter = @Config.Setter("setCommandPrefix"), onChange = "onChangeCommandPrefix")
+    private static String commandPrefix = "c";
+    public static String getCommandPrefix() {
+        return commandPrefix;
+    }
+    public static void setCommandPrefix(String commandPrefix) {
+        if (commandPrefix.isEmpty()) {
+            commandPrefix = "c";
+        }
+
+        Configs.commandPrefix = commandPrefix;
+    }
+    public static void onChangeCommandPrefix(String oldPrefix, String newPrefix) {
+        ClientCommandHelper.sendRequiresRelog();
+    }
+
+    @Config
+    public static boolean playCompletionSound = true;
 }

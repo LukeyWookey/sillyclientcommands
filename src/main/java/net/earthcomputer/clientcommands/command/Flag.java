@@ -7,7 +7,6 @@ import com.mojang.brigadier.arguments.ArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.context.StringRange;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import com.mojang.brigadier.tree.ArgumentCommandNode;
 import com.mojang.brigadier.tree.CommandNode;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import net.earthcomputer.clientcommands.command.arguments.ExcludingArgument;
@@ -126,7 +125,7 @@ public final class Flag<T> {
 
     @SuppressWarnings("unchecked")
     public static <S> S getActualSource(CommandContext<S> ctx) {
-        if (ctx.getRootNode() == Objects.requireNonNull(Minecraft.getInstance().getConnection()).getCommands().getRoot()) {
+        if (ctx.getRootNode() == Objects.requireNonNull(Minecraft.getInstance().getConnection()).commandSuggestions().dispatcher.getRoot()) {
             // we're in the completion dispatcher, reparse using the real dispatcher to get the redirects
             return (S) getActualSource(Objects.requireNonNull(getActiveDispatcher()).parse(
                 StringRange.encompassing(ctx.getRange(), ctx.getLastChild().getRange()).get(ctx.getInput()),

@@ -11,8 +11,8 @@ import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import com.mojang.brigadier.tree.CommandNode;
 import com.mojang.logging.LogUtils;
-import net.earthcomputer.clientcommands.util.BrigadierRemover;
 import net.earthcomputer.clientcommands.interfaces.IClientSuggestionsProvider_Alias;
+import net.earthcomputer.clientcommands.util.BrigadierRemover;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
@@ -31,6 +31,7 @@ import java.util.IllegalFormatException;
 import java.util.regex.Pattern;
 
 import static com.mojang.brigadier.arguments.StringArgumentType.*;
+import static net.earthcomputer.clientcommands.command.ClientCommandHelper.*;
 import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.*;
 
 public class AliasCommand {
@@ -49,7 +50,7 @@ public class AliasCommand {
     private static final HashMap<String, String> aliasMap = loadAliases();
 
     public static void register(CommandDispatcher<FabricClientCommandSource> dispatcher) {
-        dispatcher.register(literal("calias")
+        dispatcher.register(command("alias")
                 .then(literal("add")
                         .then(argument("key", string())
                                 .then(argument("command", greedyString())
@@ -78,10 +79,11 @@ public class AliasCommand {
             throw NOT_FOUND_EXCEPTION.create(aliasKey);
         }
 
-        if (((IClientSuggestionsProvider_Alias) source).clientcommands_isAliasSeen(aliasKey)) {
+        var aliasSource = (IClientSuggestionsProvider_Alias) ClientCommandHelper.getSuggestionsProvider(source);
+        if (aliasSource.clientcommands_isAliasSeen(aliasKey)) {
             throw RECURSIVE_ALIAS_EXCEPTION.create(aliasKey);
         }
-        ((IClientSuggestionsProvider_Alias) source).clientcommands_addSeenAlias(aliasKey);
+        aliasSource.clientcommands_addSeenAlias(aliasKey);
 
         try {
             int inlineArgumentCount = (int) Pattern.compile("(?<!%)%(?:%%)*(?!%)").matcher(cmd).results().count();
@@ -114,7 +116,7 @@ public class AliasCommand {
             return Command.SINGLE_SUCCESS;
         }
         finally {
-            ((IClientSuggestionsProvider_Alias) source).clientcommands_removeSeenAlias(aliasKey); 
+            aliasSource.clientcommands_removeSeenAlias(aliasKey);
         }
     }
 
@@ -130,7 +132,7 @@ public class AliasCommand {
             command = "/" + command;
         }
 
-        for (CommandDispatcher<FabricClientCommandSource> dispatcher : new CommandDispatcher[] { getActiveDispatcher(), Minecraft.getInstance().getConnection().getCommands() }) {
+        for (CommandDispatcher<FabricClientCommandSource> dispatcher : new CommandDispatcher[] { getActiveDispatcher(), Minecraft.getInstance().getConnection().commandSuggestions().dispatcher }) {
             dispatcher.register(literal(key)
                     .executes(ctx -> executeAliasCommand(source, key, null))
                     .then(argument("arguments", greedyString())
@@ -159,7 +161,7 @@ public class AliasCommand {
     private static int removeAlias(FabricClientCommandSource source, String key) throws CommandSyntaxException {
         if (aliasMap.containsKey(key)) {
             BrigadierRemover.of(getActiveDispatcher()).get(key).remove();
-            BrigadierRemover.of(Minecraft.getInstance().getConnection().getCommands()).get(key).remove();
+            BrigadierRemover.of(Minecraft.getInstance().getConnection().commandSuggestions().dispatcher).get(key).remove();
             aliasMap.remove(key);
         } else {
             throw NOT_FOUND_EXCEPTION.create(key);

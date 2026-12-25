@@ -9,6 +9,7 @@ import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import com.mojang.logging.LogUtils;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import net.earthcomputer.clientcommands.Configs;
+import net.earthcomputer.clientcommands.event.ClientConnectionEvents;
 import net.earthcomputer.clientcommands.features.PacketDumper;
 import net.earthcomputer.clientcommands.util.ReflectionUtils;
 import net.earthcomputer.clientcommands.util.UnsafeUtils;
@@ -22,6 +23,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.protocol.BundlePacket;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -52,6 +54,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import static net.earthcomputer.clientcommands.command.ClientCommandHelper.*;
 import static net.earthcomputer.clientcommands.command.arguments.PacketTypeArgument.*;
 import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.*;
 
@@ -66,8 +69,12 @@ public class ListenCommand {
 
     private static @UnknownNullability PacketCallback callback;
 
+    static {
+        ClientConnectionEvents.SEND_PACKET_NO_UNPACK_BUNDLES.register((_, packet) -> onPacket(packet, PacketFlow.SERVERBOUND));
+    }
+
     public static void register(CommandDispatcher<FabricClientCommandSource> dispatcher) {
-        dispatcher.register(literal("clisten")
+        dispatcher.register(command("listen")
             .then(literal("add")
                 .then(argument("packet", packet())
                     .executes(ctx -> add(ctx.getSource(), getPacket(ctx, "packet")))))
@@ -279,6 +286,10 @@ public class ListenCommand {
     }
 
     public static void onPacket(Packet<?> packet, PacketFlow side) {
+        if (packet instanceof BundlePacket<?> bundlePacket) {
+            bundlePacket.subPackets().forEach(p -> onPacket(p, side));
+            return;
+        }
         if (!packets.contains(packet.type().id())) {
             return;
         }

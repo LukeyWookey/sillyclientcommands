@@ -34,19 +34,20 @@ import net.minecraft.network.chat.contents.data.DataSource;
 import net.minecraft.network.chat.contents.data.EntityDataSource;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.util.CompilableString;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
+import java.net.URI;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
+
+import static net.earthcomputer.clientcommands.command.ClientCommandHelper.*;
 
 public final class CComponentUtil {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -57,24 +58,32 @@ public final class CComponentUtil {
 
     public static Component getLookCoordsTextComponent(BlockPos pos) {
         return getCommandTextComponent(Component.translatable("commands.client.blockpos", pos.getX(), pos.getY(), pos.getZ()),
-            String.format("/clook block %d %d %d", pos.getX(), pos.getY(), pos.getZ()));
+            String.format("/%s block %d %d %d", commandName("look"), pos.getX(), pos.getY(), pos.getZ()));
     }
 
     public static Component getLookCoordsTextComponent(MutableComponent component, BlockPos pos) {
-        return getCommandTextComponent(component, String.format("/clook block %d %d %d", pos.getX(), pos.getY(), pos.getZ()));
+        return getCommandTextComponent(component, String.format("/%s block %d %d %d", commandName("look"), pos.getX(), pos.getY(), pos.getZ()));
     }
 
     public static Component getGlowCoordsTextComponent(BlockPos pos) {
         return getCommandTextComponent(Component.translatable("commands.client.blockpos", pos.getX(), pos.getY(), pos.getZ()),
-            String.format("/cglow block %d %d %d 10", pos.getX(), pos.getY(), pos.getZ()));
+            String.format("/%s block %d %d %d 10", commandName("glow"), pos.getX(), pos.getY(), pos.getZ()));
     }
 
     public static Component getGlowButtonTextComponent(BlockPos pos) {
-        return getCommandTextComponent(Component.translatable("commands.client.glow"), String.format("/cglow block %d %d %d 60", pos.getX(), pos.getY(), pos.getZ()));
+        return getCommandTextComponent(Component.translatable("commands.client.glow"), String.format("/%s block %d %d %d 60", commandName("glow"), pos.getX(), pos.getY(), pos.getZ()));
     }
 
     public static Component getGlowButtonTextComponent(Entity entity) {
-        return getCommandTextComponent(Component.translatable("commands.client.glow"), "/cglow entities " + entity.getStringUUID());
+        return getGlowButtonTextComponent(entity.getUUID());
+    }
+
+    public static Component getGlowButtonTextComponent(UUID uuid) {
+        return getCommandTextComponent(Component.translatable("commands.client.glow"), "/" + commandName("glow") + " entities " + uuid);
+    }
+
+    public static Component getCancelTaskTextComponent(String taskName) {
+        return getCommandTextComponent("commands.client.cancel", "/" + commandName("task") + " stop " + taskName);
     }
 
     public static Component getCommandTextComponent(@Translatable String translationKey, String command) {
@@ -95,7 +104,18 @@ public final class CComponentUtil {
     public static ClickEvent callbackClickEvent(Runnable callback, long timeoutNanos) {
         UUID callbackId = UUID.randomUUID();
         callbacks.put(callbackId, new Callback(callback, System.nanoTime() + timeoutNanos));
-        return new ClickEvent.RunCommand("/ccallback " + callbackId);
+        return new ClickEvent.RunCommand("/" + commandName("callback") + " " + callbackId);
+    }
+
+    public static Component getLinkTextComponent(@Translatable String translationKey, String url) {
+        return getLinkTextComponent(Component.translatable(translationKey), url);
+    }
+
+    public static Component getLinkTextComponent(MutableComponent component, String url) {
+        return component.withStyle(style -> style.applyFormat(ChatFormatting.UNDERLINE)
+            .withColor(ChatFormatting.GREEN)
+            .withClickEvent(new ClickEvent.OpenUrl(URI.create(url)))
+            .withHoverEvent(new HoverEvent.ShowText(Component.literal(url))));
     }
 
     public static boolean runCallback(UUID callbackId) {
@@ -143,7 +163,7 @@ public final class CComponentUtil {
                 });
                 Component separator = nbt.separator().isPresent() ? updateForEntity(source, nbt.separator().get(), entity, recursionDepth) : ComponentUtils.DEFAULT_NO_STYLE_SEPARATOR;
                 if (nbt.interpreting()) {
-                    RegistryOps<Tag> ops = source.registryAccess().createSerializationContext(NbtOps.INSTANCE);
+                    RegistryOps<Tag> ops = source.holderLookups().createSerializationContext(NbtOps.INSTANCE);
                     yield tags.flatMap(tag -> {
                         try {
                             Component nestedComponent = ComponentSerialization.CODEC.parse(ops, tag).getOrThrow();
@@ -205,7 +225,7 @@ public final class CComponentUtil {
             case BlockDataSource(Coordinates coordinates) -> {
                 BlockPos pos = getBlockPos(source, coordinates);
                 BlockEntity be = source.getLevel().getBlockEntity(pos);
-                yield be == null ? Stream.empty() : Stream.of(be.saveWithFullMetadata(source.registryAccess()));
+                yield be == null ? Stream.empty() : Stream.of(be.saveWithFullMetadata(source.holderLookups()));
             }
             case EntityDataSource(CompilableString<EntitySelector> selectorStr) -> {
                 CEntitySelector selector = new CEntitySelectorParser(new StringReader(selectorStr.source()), true).parse();
@@ -219,22 +239,8 @@ public final class CComponentUtil {
         Vec3 sourcePos = source.getPosition();
         return switch (pos) {
             case WorldCoordinates worldCoords -> BlockPos.containing(worldCoords.x().get(sourcePos.x), worldCoords.y().get(sourcePos.y), worldCoords.z().get(sourcePos.z));
-            case LocalCoordinates localCoords -> {
-                Vec2 rotation = source.getRotation();
-                float yawX = Mth.cos((rotation.y + 90) * Mth.DEG_TO_RAD);
-                float yawZ = Mth.sin((rotation.y + 90) * Mth.DEG_TO_RAD);
-                float forwardsHPitch = Mth.cos(-rotation.x * Mth.DEG_TO_RAD);
-                float forwardsVPitch = Mth.sin(-rotation.x * Mth.DEG_TO_RAD);
-                float upHPitch = Mth.cos((-rotation.x + 90) * Mth.DEG_TO_RAD);
-                float upVPitch = Mth.sin((-rotation.x + 90) * Mth.DEG_TO_RAD);
-                Vec3 forwardsVec = new Vec3(yawX * forwardsHPitch, forwardsVPitch, yawZ * forwardsHPitch);
-                Vec3 upVec = new Vec3(yawX * upHPitch, upVPitch, yawZ * upHPitch);
-                Vec3 leftVec = forwardsVec.cross(upVec).scale(-1.0);
-                double dx = forwardsVec.x * localCoords.forwards() + upVec.x * localCoords.up() + leftVec.x * localCoords.left();
-                double dy = forwardsVec.y * localCoords.forwards() + upVec.y * localCoords.up() + leftVec.y * localCoords.left();
-                double dz = forwardsVec.z * localCoords.forwards() + upVec.z * localCoords.up() + leftVec.z * localCoords.left();
-                yield BlockPos.containing(sourcePos.x + dx, sourcePos.y + dy, sourcePos.z + dz);
-            }
+            case LocalCoordinates.XYZ localCoords -> BlockPos.containing(localCoords.apply(sourcePos, source.getRotation()));
+            case LocalCoordinates.XZ localCoords -> BlockPos.containing(localCoords.apply(sourcePos, source.getRotation()));
             default -> BlockPos.ZERO;
         };
     }

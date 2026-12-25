@@ -16,6 +16,7 @@ import net.minecraft.world.item.ItemStack;
 import java.util.List;
 
 import static com.mojang.brigadier.arguments.IntegerArgumentType.*;
+import static net.earthcomputer.clientcommands.command.ClientCommandHelper.*;
 import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.*;
 
 public class HotbarCommand {
@@ -23,7 +24,7 @@ public class HotbarCommand {
     private static final SimpleCommandExceptionType NOT_CREATIVE_EXCEPTION = new SimpleCommandExceptionType(Component.translatable("commands.chotbar.notCreative"));
 
     public static void register(CommandDispatcher<FabricClientCommandSource> dispatcher) {
-        dispatcher.register(literal("chotbar")
+        dispatcher.register(command("hotbar")
             .then(literal("save")
                 // Intentionally one-indexed to match keybindings and creative inventory display
                 .then(argument("index", integer(1, 9))
@@ -39,7 +40,7 @@ public class HotbarCommand {
         HotbarManager manager = minecraft.getHotbarManager();
         Hotbar hotbar = manager.get(index - 1);
 
-        hotbar.storeFrom(source.getPlayer().getInventory(), source.registryAccess());
+        hotbar.storeFrom(source.getPlayer().getInventory(), source.holderLookups());
         manager.save();
 
         Component loadKey = minecraft.options.keyLoadHotbarActivator.getTranslatedKeyMessage();
@@ -59,7 +60,7 @@ public class HotbarCommand {
 
         HotbarManager manager = minecraft.getHotbarManager();
         Hotbar hotbar = manager.get(index - 1);
-        List<ItemStack> hotbarItems = hotbar.load(source.registryAccess());
+        List<ItemStack> hotbarItems = hotbar.load(source.holderLookups());
 
         for (int slot = 0; slot < Inventory.getSelectionSize(); slot++) {
             ItemStack stack = hotbarItems.get(slot);

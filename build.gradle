@@ -10,41 +10,134 @@ plugins {
 	id 'checkstyle'
 }
 
+// Old server gametests need a version of ViaFabricPlus that supports the current Minecraft version, which usually isn't
+// out yet when updating. Set this to false until it is, and also disable the jobs in .github/workflows/old_server_gametest.yml.
+def oldServerGametestsEnabled = false
+
 base {
 	archivesName = project.archives_base_name
-	version = project.mod_version
-	group = project.maven_group
-}
-
-sourceSets {
-	codeGen
-}
-
-configurations {
-	includedLibrary
-	implementation.extendsFrom includedLibrary
 }
 
 repositories {
 	maven {
 		url = 'https://maven.seedfinding.com'
+		content {
+			includeGroup 'com.seedfinding'
+		}
 	}
 	maven {
 		url = 'https://maven.latticg.com'
+		content {
+			includeGroup 'com.seedfinding'
+		}
 	}
 	maven {
 		url = 'https://maven.xpple.dev/maven2'
+		content {
+			includeGroup 'dev.xpple'
+		}
 	}
 	maven {
 		url = "https://pkgs.dev.azure.com/djtheredstoner/DevAuth/_packaging/public/maven/v1"
+		content {
+			includeGroup 'me.djtheredstoner'
+		}
 	}
 	maven {
-		url = "https://maven.parchmentmc.org"
+		url = 'https://repo.viaversion.com'
+		content {
+			includeGroup 'com.viaversion'
+		}
 	}
 }
 
 loom {
+	splitEnvironmentSourceSets()
 	accessWidenerPath = file('src/main/resources/clientcommands.aw')
+
+	mods {
+		clientcommands {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+}
+
+// Loom calls the server-side source set "main" and the client-only source set "client". Since we're primarily a
+// client-side mod, the client code lives in src/main and the code that also runs on the server lives in src/common.
+// The client code can access the common code, but not vice versa.
+// TODO: add customization option to loom to rename the source sets instead
+sourceSets {
+	main {
+		java.srcDirs = ['src/common/java']
+		resources.srcDirs = ['src/common/resources']
+	}
+	client {
+		java.srcDirs = ['src/main/java']
+		resources.srcDirs = ['src/main/resources']
+	}
+	codeGen
+	if (oldServerGametestsEnabled) {
+		// Client gametests that are run against vanilla servers of older versions. These are separate from the regular
+		// gametests so that ViaFabricPlus is only installed for these tests.
+		oldServerGametest {
+			compileClasspath += main.output + client.output
+			runtimeClasspath += main.output + client.output
+		}
+	}
+}
+
+configurations {
+	includedLibrary
+	clientImplementation.extendsFrom includedLibrary
+	if (oldServerGametestsEnabled) {
+		oldServerGametestCompileClasspath.extendsFrom clientCompileClasspath
+		oldServerGametestRuntimeClasspath.extendsFrom clientRuntimeClasspath
+		oldServerTestMatrixRuntimeOnly
+	}
+}
+
+if (oldServerGametestsEnabled) {
+	loom {
+		mods {
+			'clientcommands-old-server-test' {
+				sourceSet sourceSets.oldServerGametest
+			}
+		}
+	}
+}
+
+fabricApi {
+	configureTests {
+		modId = "clientcommands-test"
+		enableGameTests = false
+		enableClientGameTests = true
+		createSourceSet = true
+	}
+}
+
+if (oldServerGametestsEnabled) {
+	loom.runs {
+		oldServerClientGameTest {
+			inherit clientGameTest
+			sourceSet = sourceSets.oldServerGametest.name
+			runDirectory = file('build/run/oldServerClientGameTest')
+			systemProperties.put('fabric.client.gametest.testModResourcesPath', file('src/oldServerGametest/resources').absolutePath)
+			// downloaded server jars are kept outside the build directory so that they survive a clean
+			systemProperties.put('clientcommands.oldServerTest.cacheDir', new File(gradle.gradleUserHomeDir, 'caches/clientcommands-old-servers').absolutePath)
+			if (project.hasProperty('oldServerVersions')) {
+				// e.g. -PoldServerVersions=1.8.9,1.12.2 to only test against those versions
+				systemProperties.put('clientcommands.oldServerTest.versions', project.property('oldServerVersions').toString())
+			}
+			// the player name needs to be known, and the servers run in offline mode anyway
+			systemProperties.put('devauth.enabled', 'false')
+		}
+	}
+}
+
+loom.runs.configureEach {
+    jvmArguments.add("-enableassertions")
+    systemProperties.put("fabric.loom.suppressNarratorError", "true")
 }
 
 dependencies {
@@ -52,9 +145,9 @@ dependencies {
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
-	include implementation("dev.xpple:clientarguments:${project.clientarguments_version}")
+	include clientImplementation("dev.xpple:clientarguments:${project.clientarguments_version}")
 	include implementation("dev.xpple:betterconfig-fabric:${project.betterconfig_version}")
-	include implementation("dev.xpple:simplewaypoints:${project.simplewaypoints_version}")
+	include clientImplementation("dev.xpple:simplewaypoints:${project.simplewaypoints_version}")
 
 	includedLibrary "com.seedfinding:mc_feature:${project.seedfinding_feature_version}"
 	includedLibrary "com.seedfinding:mc_biome:${project.seedfinding_biome_version}"
@@ -68,11 +161,30 @@ dependencies {
 
 	compileOnly 'com.demonwav.mcdev:annotations:2.0.0'
 
-	runtimeOnly("me.djtheredstoner:DevAuth-fabric:${project.devauth_version}") {
+	clientRuntimeOnly("me.djtheredstoner:DevAuth-fabric:${project.devauth_version}") {
 		exclude group: 'net.fabricmc', module: 'fabric-loader'
 	}
 
-	codeGenImplementation sourceSets.main.output
+	codeGenImplementation sourceSets.client.output
+
+	if (oldServerGametestsEnabled) {
+		// ViaFabricPlus bundles its dependencies, and its transitive dependencies would otherwise change the versions of
+		// Fabric Loader and Fabric API
+		oldServerGametestRuntimeOnly("com.viaversion:viafabricplus:${project.viafabricplus_version}") {
+			transitive = false
+		}
+		oldServerGametestCompileOnly("com.viaversion:viafabricplus-api:${project.viafabricplus_version}") {
+			transitive = false
+		}
+		oldServerGametestCompileOnly("com.viaversion:viaversion-api:${project.viaversion_version}") {
+			transitive = false
+		}
+		oldServerGametestImplementation "net.fabricmc:mapping-io:${project.mapping_io_version}"
+		// ViaVersion is otherwise only available nested inside ViaFabricPlus, which only works when the game is running
+		oldServerTestMatrixRuntimeOnly("com.viaversion:viaversion-api:${project.viaversion_version}") {
+			transitive = false
+		}
+	}
 
 	testImplementation "net.fabricmc:fabric-loader-junit:${project.loader_version}"
 	testImplementation "org.junit.jupiter:junit-jupiter:${project.junit_version}"
@@ -96,24 +208,46 @@ jar {
 	}
 
 	from("LICENSE")
+
+	manifest.attributes 'Main-Class': 'net.earthcomputer.clientcommands.DoubleClickMain'
+}
+
+if (oldServerGametestsEnabled) {
+	tasks.register('deleteOldServerGameTestRunDir', Delete) {
+		delete loom.runs.oldServerClientGameTest.runDirectory
+	}
+
+	tasks.named('runOldServerClientGameTest') {
+		dependsOn deleteOldServerGameTestRunDir
+	}
+
+	// writes the GitHub Actions matrix that splits the old server gametests between parallel jobs
+	tasks.register('writeOldServerTestMatrix', JavaExec) {
+		classpath = sourceSets.oldServerGametest.runtimeClasspath + configurations.oldServerTestMatrixRuntimeOnly
+		mainClass = 'net.earthcomputer.clientcommands.oldservergametest.WriteTestMatrix'
+		args file('build/old_server_test_matrix.json').absolutePath
+		if (project.hasProperty('oldServerVersions')) {
+			systemProperty('clientcommands.oldServerTest.versions', project.property('oldServerVersions').toString())
+		}
+	}
 }
 
 tasks.register('generateBuildInfo', GenerateBuildInfoTask) {
 	outputFile = new File(temporaryDir, "build_info.json")
 }
 
-processResources {
+processClientResources {
 	inputs.property "version", project.version
 	inputs.property "mcversion", project.minecraft_version_dependency
 
 	duplicatesStrategy DuplicatesStrategy.WARN
 
-	from(sourceSets.main.resources.srcDirs) {
+	from(sourceSets.client.resources.srcDirs) {
 		include "fabric.mod.json"
 		expand "version": project.version, "mcversion": project.minecraft_version_dependency
 	}
 
-	from(sourceSets.main.resources.srcDirs) {
+	from(sourceSets.client.resources.srcDirs) {
 		exclude "fabric.mod.json"
 	}
 
@@ -167,6 +301,7 @@ modrinth {
 	projectId = 'client-commands'
 	uploadFile = jar
 	gameVersions.set(project.minecraft_version_list.split('\\s*,\\s*').toList())
+	environment = 'client_only_server_optional'
 	loaders.set(['fabric', 'quilt'])
 	changelog = changelogText
 	dependencies {

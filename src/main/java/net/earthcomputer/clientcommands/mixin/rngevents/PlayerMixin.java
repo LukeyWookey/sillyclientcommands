@@ -78,7 +78,7 @@ public abstract class PlayerMixin extends LivingEntity {
             if (applyItemBlocking(source, amount) >= amount) {
                 canAttack = false;
             }
-            if (living.invulnerableTime >= 10 && amount <= living.lastHurt) {
+            if (living.getInvulnerableTime() >= 10 && amount <= living.lastHurt) {
                 canAttack = false;
             }
         }
@@ -139,7 +139,7 @@ public abstract class PlayerMixin extends LivingEntity {
             angle = Mth.PI;
         }
 
-        return blocksAttacksComponent.resolveBlockedDamage(source, damage, angle);
+        return blocksAttacksComponent.resolveBlockedDamage(source, damage, angle).orElse(0.0F);
     }
 
     @Unique

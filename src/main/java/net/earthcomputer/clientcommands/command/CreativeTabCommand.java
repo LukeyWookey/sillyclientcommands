@@ -14,7 +14,6 @@ import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
-import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
@@ -44,8 +43,9 @@ import java.util.Set;
 import static com.mojang.brigadier.arguments.IntegerArgumentType.*;
 import static com.mojang.brigadier.arguments.StringArgumentType.*;
 import static dev.xpple.clientarguments.arguments.CItemArgument.*;
+import static net.earthcomputer.clientcommands.command.ClientCommandHelper.*;
 import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.*;
-import static net.minecraft.commands.SharedSuggestionProvider.*;
+import static net.minecraft.commands.suggestions.SuggestionContext.*;
 
 public class CreativeTabCommand {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -83,30 +83,30 @@ public class CreativeTabCommand {
         });
     }
 
-    public static void register(CommandDispatcher<FabricClientCommandSource> dispatcher, CommandBuildContext context) {
-        dispatcher.register(literal("ccreativetab")
+    public static void register(CommandDispatcher<FabricClientCommandSource> dispatcher) {
+        dispatcher.register(command("creativetab")
             .then(literal("modify")
                 .then(argument("tab", string())
                     .suggests((ctx, builder) -> suggest(tabs.keySet(), builder))
                     .then(literal("add")
-                        .then(argument("itemstack", itemStack(context))
+                        .then(argument("itemstack", itemStack())
                             .executes(ctx -> addStack(ctx.getSource(), getString(ctx, "tab"), getItemStackArgument(ctx, "itemstack").createItemStack(1)))))
                     .then(literal("remove")
                         .then(argument("index", integer(0))
                             .executes(ctx -> removeStack(ctx.getSource(), getString(ctx, "tab"), getInteger(ctx, "index")))))
                     .then(literal("set")
                         .then(argument("index", integer(0))
-                            .then(argument("itemstack", itemStack(context))
+                            .then(argument("itemstack", itemStack())
                                 .executes(ctx -> setStack(ctx.getSource(), getString(ctx, "tab"), getInteger(ctx, "index"), getItemStackArgument(ctx, "itemstack").createItemStack(1))))))
                     .then(literal("icon")
-                        .then(argument("icon", itemStack(context))
+                        .then(argument("icon", itemStack())
                             .executes(ctx -> changeIcon(ctx.getSource(), getString(ctx, "tab"), getItemStackArgument(ctx, "icon").createItemStack(1)))))
                     .then(literal("rename")
                         .then(argument("new", string())
                             .executes(ctx -> renameTab(ctx.getSource(), getString(ctx, "tab"), getString(ctx, "new")))))))
             .then(literal("add")
                 .then(argument("tab", string())
-                    .then(argument("icon", itemStack(context))
+                    .then(argument("icon", itemStack())
                          .executes(ctx -> addTab(ctx.getSource(), getString(ctx, "tab"), getItemStackArgument(ctx, "icon").createItemStack(1))))))
             .then(literal("remove")
                 .then(argument("tab", string())
@@ -124,7 +124,7 @@ public class CreativeTabCommand {
             throw ILLEGAL_CHARACTER_EXCEPTION.create(name);
         }
 
-        tabs.put(name, new Tab(CUtil.saveItemStack(source.registryAccess(), icon), new ListTag()));
+        tabs.put(name, new Tab(CUtil.saveItemStack(source.holderLookups(), icon), new ListTag()));
         saveFile();
         source.sendFeedback(Component.translatable("commands.ccreativetab.addTab.success", name));
         ClientCommandHelper.sendRequiresRestart();
@@ -151,7 +151,7 @@ public class CreativeTabCommand {
 
         Tab tab = tabs.get(name);
         ListTag items = tab.items();
-        items.add(CUtil.saveItemStack(source.registryAccess(), itemStack));
+        items.add(CUtil.saveItemStack(source.holderLookups(), itemStack));
 
         saveFile();
         source.sendFeedback(Component.translatable("commands.ccreativetab.addStack.success", itemStack.getDisplayName(), name));
@@ -187,7 +187,7 @@ public class CreativeTabCommand {
         if ((index < 0) || (index >= items.size())) {
             throw OUT_OF_BOUNDS_EXCEPTION.create(index);
         }
-        items.set(index, CUtil.saveItemStack(source.registryAccess(), itemStack));
+        items.set(index, CUtil.saveItemStack(source.holderLookups(), itemStack));
 
         saveFile();
         source.sendFeedback(Component.translatable("commands.ccreativetab.setStack.success", name, index, itemStack.getDisplayName()));
@@ -202,9 +202,9 @@ public class CreativeTabCommand {
 
         Tab tab = tabs.get(name);
         ListTag items = tab.items();
-        ItemStack old = CUtil.parseItemStack(source.registryAccess(), tab.icon()).orElse(ItemStack.EMPTY);
+        ItemStack old = CUtil.parseItemStack(source.holderLookups(), tab.icon()).orElse(ItemStack.EMPTY);
 
-        tabs.put(name, new Tab(CUtil.saveItemStack(source.registryAccess(), icon), items));
+        tabs.put(name, new Tab(CUtil.saveItemStack(source.holderLookups(), icon), items));
 
         saveFile();
         source.sendFeedback(Component.translatable("commands.ccreativetab.changeIcon.success", name, old.getDisplayName(), icon.getDisplayName()));

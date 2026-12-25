@@ -1,24 +1,16 @@
 package net.earthcomputer.clientcommands.render;
 
-import com.mojang.blaze3d.pipeline.DepthStencilState;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.platform.CompareOp;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.FeatureRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
+import net.fabricmc.fabric.api.client.rendering.v1.SubmitRenderPhase;
+import net.fabricmc.fabric.api.client.rendering.v1.SubmitRenderPhases;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.SubmitNodeCollection;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.feature.CustomFeatureRenderer;
-import net.minecraft.client.renderer.rendertype.LayeringTransform;
-import net.minecraft.client.renderer.rendertype.OutputTarget;
-import net.minecraft.client.renderer.rendertype.RenderSetup;
-import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.resources.Identifier;
+import net.minecraft.client.renderer.feature.submit.TranslucentSubmit;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -37,20 +29,6 @@ public class RenderQueue {
 
     private static final RenderStateDataKey<EnumMap<Layer, List<Shape.RenderState>>> RENDER_STATES_KEY = RenderStateDataKey.create(() -> "clientcommands render queue");
 
-    private static final RenderPipeline LINES_NO_DEPTH_PIPELINE = RenderPipelines.register(
-        RenderPipeline.builder(RenderPipelines.LINES_SNIPPET)
-            .withLocation(Identifier.fromNamespaceAndPath("clientcommands", "pipeline/lines_no_depth"))
-            .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, true))
-            .build()
-    );
-    public static final RenderType LINES_NO_DEPTH_LAYER = RenderType.create(
-        "clientcommands_no_depth",
-        RenderSetup.builder(LINES_NO_DEPTH_PIPELINE)
-            .setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING)
-            .setOutputTarget(OutputTarget.ITEM_ENTITY_TARGET)
-            .createRenderSetup()
-    );
-
     static {
         ClientTickEvents.START_CLIENT_TICK.register(RenderQueue::tick);
 
@@ -64,7 +42,9 @@ public class RenderQueue {
             context.levelState().setData(RENDER_STATES_KEY, renderStates);
         });
 
-        LevelRenderEvents.END_MAIN.register(context -> render(Layer.ON_TOP, LINES_NO_DEPTH_LAYER, context));
+        FeatureRendererRegistry.register(RenderQueueFeatureRendererRegular.TYPE, RenderQueueFeatureRendererRegular::new);
+        FeatureRendererRegistry.register(RenderQueueFeatureRendererNoFog.TYPE, RenderQueueFeatureRendererNoFog::new);
+        LevelRenderEvents.COLLECT_SUBMITS.register(context -> render(Layer.ON_TOP, context));
     }
 
     public static void register() {
@@ -130,7 +110,7 @@ public class RenderQueue {
         }
     }
 
-    private static void render(Layer layer, RenderType renderType, LevelRenderContext context) {
+    private static void render(Layer layer, LevelSubmitContext context) {
         EnumMap<Layer, List<Shape.RenderState>> renderStates = context.levelState().getData(RENDER_STATES_KEY);
         if (renderStates == null) {
             return;
@@ -141,26 +121,31 @@ public class RenderQueue {
             return;
         }
 
+        PoseStack.Pose pose = context.poseStack().last().copy();
         for (Shape.RenderState state : states) {
-            state.render(context, renderType);
-        }
-    }
-
-    public static void submitCustomGeometry(
-        SubmitNodeCollector collector,
-        PoseStack poseStack,
-        RenderType renderType,
-        SubmitNodeCollector.CustomGeometryRenderer renderer
-    ) {
-        if (renderType == LINES_NO_DEPTH_LAYER && collector.order(0) instanceof SubmitNodeCollection collection) {
-            collection.alwaysOnTop.submit(new CustomFeatureRenderer.Submit(poseStack.last().copy(), renderType, renderer));
-        } else {
-            collector.submitCustomGeometry(poseStack, renderType, renderer);
+            TranslucentSubmit submit = layer.ignoreFog() ? new RenderQueueFeatureRendererNoFog.Submit(pose, state) : new RenderQueueFeatureRendererRegular.Submit(pose, state);
+            context.submitNodeCollector().submitCustom(layer.renderPhase(), submit);
         }
     }
 
     public enum Layer {
-        ON_TOP
+        ON_TOP(SubmitRenderPhases.SEE_THROUGH_NAME_TAGS, true);
+
+        private final SubmitRenderPhase<? super TranslucentSubmit> renderPhase;
+        private final boolean ignoreFog;
+
+        Layer(SubmitRenderPhase<? super TranslucentSubmit> renderPhase, boolean ignoreFog) {
+            this.renderPhase = renderPhase;
+            this.ignoreFog = ignoreFog;
+        }
+
+        public SubmitRenderPhase<? super TranslucentSubmit> renderPhase() {
+            return renderPhase;
+        }
+
+        public boolean ignoreFog() {
+            return ignoreFog;
+        }
     }
 
     private record AddQueueEntry(Layer layer, Object key, Shape shape, int life) {}

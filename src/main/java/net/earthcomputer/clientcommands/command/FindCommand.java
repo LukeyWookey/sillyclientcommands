@@ -5,7 +5,6 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import dev.xpple.clientarguments.arguments.CEntitySelector;
-import net.earthcomputer.clientcommands.server.ClientCommandsServer;
 import net.earthcomputer.clientcommands.task.LongTask;
 import net.earthcomputer.clientcommands.task.TaskManager;
 import net.earthcomputer.clientcommands.util.CComponentUtil;
@@ -31,7 +30,7 @@ public class FindCommand {
     private static final SimpleCommandExceptionType NO_MATCH_EXCEPTION = new SimpleCommandExceptionType(Component.translatable("commands.cfind.noMatch"));
 
     public static void register(CommandDispatcher<FabricClientCommandSource> dispatcher) {
-        var cfind = dispatcher.register(literal("cfind")
+        var cfind = dispatcher.register(command("find")
             .then(argument("filter", entities())
                 .executes(ctx -> listEntities(ctx.getSource(), ctx.getArgument("filter", CEntitySelector.class)))));
         FLAG_KEEP_SEARCHING.addToCommand(dispatcher, cfind, ctx -> true);
@@ -45,7 +44,7 @@ public class FindCommand {
 
             source.sendFeedback(Component.translatable("commands.cfind.keepSearching.success")
                     .append(" ")
-                    .append(CComponentUtil.getCommandTextComponent("commands.client.cancel", "/ctask stop " + taskName)));
+                    .append(CComponentUtil.getCancelTaskTextComponent(taskName)));
 
             return Command.SINGLE_SUCCESS;
         } else {

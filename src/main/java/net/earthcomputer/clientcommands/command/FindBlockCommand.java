@@ -4,18 +4,18 @@ import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.earthcomputer.clientcommands.Configs;
 import net.earthcomputer.clientcommands.command.arguments.ClientBlockPredicateArgument;
-import net.earthcomputer.clientcommands.server.ClientCommandsServer;
 import net.earthcomputer.clientcommands.task.RenderDistanceScanTask;
 import net.earthcomputer.clientcommands.task.TaskManager;
 import net.earthcomputer.clientcommands.util.CComponentUtil;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.Vec3;
@@ -31,9 +31,9 @@ import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.*;
 public class FindBlockCommand {
     public static final Flag<Boolean> FLAG_KEEP_SEARCHING = Flag.ofFlag("keep-searching").build();
 
-    public static void register(CommandDispatcher<FabricClientCommandSource> dispatcher, CommandBuildContext context) {
-        var cfindblock = dispatcher.register(literal("cfindblock")
-            .then(argument("block", withString(blockPredicate(context)))
+    public static void register(CommandDispatcher<FabricClientCommandSource> dispatcher) {
+        var cfindblock = dispatcher.register(command("findblock")
+            .then(argument("block", withString(blockPredicate()))
                 .executes(ctx -> {
                     var blockWithString = getWithString(ctx, "block", ClientBlockPredicateArgument.ParseResult.class);
                     return findBlock(ctx, Component.translatable("commands.cfindblock.starting", blockWithString.string()), getBlockPredicate(blockWithString.value()));
@@ -101,6 +101,9 @@ public class FindBlockCommand {
                         foundRadius
                     )
                 );
+                if (Configs.playCompletionSound) {
+                    sendSound(SoundEvents.EXPERIENCE_ORB_PICKUP);
+                }
             }
         }
     }

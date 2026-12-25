@@ -1,5 +1,6 @@
 package net.earthcomputer.clientcommands.command;
 
+import com.mojang.blaze3d.Blaze3D;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -8,7 +9,6 @@ import com.mojang.logging.LogUtils;
 import net.earthcomputer.clientcommands.features.ClientCommandFunctions;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Util;
 import org.slf4j.Logger;
 
 import java.io.IOException;
@@ -17,6 +17,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 
 import static com.mojang.brigadier.arguments.StringArgumentType.*;
+import static net.earthcomputer.clientcommands.command.ClientCommandHelper.*;
 import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.*;
 
 public class StartupCommand {
@@ -26,7 +27,7 @@ public class StartupCommand {
     private static final SimpleCommandExceptionType COULD_NOT_EDIT_EXCEPTION = new SimpleCommandExceptionType(Component.translatable("commands.cstartup.couldNotEdit"));
 
     public static void register(CommandDispatcher<FabricClientCommandSource> dispatcher) {
-        dispatcher.register(literal("cstartup")
+        dispatcher.register(command("startup")
             .then(literal("local")
                 .then(literal("add")
                     .then(argument("command", greedyString())
@@ -68,7 +69,7 @@ public class StartupCommand {
         if (file == null) {
             throw COULD_NOT_CREATE_FILE_EXCEPTION.create();
         }
-        Util.getPlatform().openFile(file.toFile());
+        Blaze3D.openPath(file);
         return Command.SINGLE_SUCCESS;
     }
 

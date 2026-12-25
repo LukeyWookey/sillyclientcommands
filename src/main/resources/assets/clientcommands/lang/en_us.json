@@ -64,6 +64,7 @@
 
   "commands.cbook.commandException": "You are not holding a book",
   "commands.cbook.success": "Successfully edited book",
+  "commands.cbook.titleTooLong": "Book title cannot be longer than %s characters",
 
   "commands.cbuildinfo.success": "Running clientcommands on version %s (%s@{%s})",
 
@@ -126,12 +127,20 @@
   "commands.cfind.noMatch": "No entities matched your query",
   "commands.cfind.success": "%s entities matched your query",
 
+  "commands.cfindbiome.notFound": "No such biome found",
+  "commands.cfindbiome.starting": "Searching for %s",
+  "commands.cfindbiome.success": "Closest match is at %s, %s blocks away",
+
   "commands.cfindblock.notFound": "No such block found",
   "commands.cfindblock.starting": "Searching for %s",
   "commands.cfindblock.success": "Closest match is at %s, %s blocks away",
 
+  "commands.cfinditem.allLoadedChunks.requiresServer": "Searching all loaded chunks requires clientcommands to be installed on the server and to allow it",
   "commands.cfinditem.match": "%sx %s found at %s",
   "commands.cfinditem.match.entity": "%sx %s found in %s at %s",
+  "commands.cfinditem.server.cancelled": "The server cancelled the search",
+  "commands.cfinditem.server.invalidItem": "The server could not understand the item to search for",
+  "commands.cfinditem.server.noPermission": "The server does not allow you to search for items",
   "commands.cfinditem.starting": "Searching for %s",
   "commands.cfinditem.starting.keepSearching": "Infinitely searching for %s",
   "commands.cfinditem.total": "Found %sx %s total",
@@ -207,6 +216,8 @@
   "commands.client.cancel": "Cancel",
   "commands.client.componentTooDeeplyNested": "Chat component too deeply nested",
   "commands.client.crack": "Crack",
+  "commands.client.donate": "Thanks for installing clientcommands! If you appreciate this mod, consider %s!",
+  "commands.client.donate.link": "donating to me on ko-fi",
   "commands.client.enable": "Enable",
   "commands.client.excluding": "Invalid argument; excluded",
   "commands.client.expectedRegex": "Invalid regex %s",
@@ -219,6 +230,7 @@
   "commands.client.mustBeInstalledOnServer.why": "Find out why",
   "commands.client.notClient": "Not a client-side command",
   "commands.client.regexTooSlow": "Regex '%s' was too slow to match",
+  "commands.client.requiresRelog": "This change will take effect after you relog",
   "commands.client.requiresRestart": "This change will take effect after you restart your client",
   "commands.client.tooFewArguments": "Too few arguments",
 
@@ -268,11 +280,11 @@
   "commands.cposteffect.reset.success": "Successfully reset post effect",
   "commands.cposteffect.unknownPostEffect": "Unknown post effect %s",
 
-  "commands.cpredictbrushables.foundBrushableBlock": "Found %s at %s with item %s %s",
-  "commands.cpredictbrushables.notFound": "No brushable blocks found",
-  "commands.cpredictbrushables.starting": "Searching for brushable blocks",
-  "commands.cpredictbrushables.starting.keepSearching": "Infinitely searching for brushable blocks [%s]",
-  "commands.cpredictbrushables.stewEffect": "%s (%s seconds)",
+  "commands.cpredictloot.foundLoot": "Found %s at %s with item %s %s",
+  "commands.cpredictloot.notFound": "No blocks with predictable loot found",
+  "commands.cpredictloot.starting": "Searching for blocks with predictable loot",
+  "commands.cpredictloot.starting.keepSearching": "Infinitely searching for blocks with predictable loot [%s]",
+  "commands.cpredictloot.stewEffect": "%s (%s seconds)",
 
   "commands.crelog.failed": "Failed to relog",
   "commands.crelog.retry": "Retrying in %s seconds...",
@@ -360,6 +372,16 @@
   "connectFourGame.won": "Won!",
   "connectFourGame.yourMove": "It is your move",
 
+  "doubleClickMain.browseUnsupported": "Your system does not support opening links in a browser. You can copy and paste this URL instead: %s",
+  "doubleClickMain.errorOpeningLink": "Error opening link %s: %s",
+  "doubleClickMain.installFabric": "installing Fabric",
+  "doubleClickMain.installFabricUrl": "https://docs.fabricmc.net/players/installing-fabric/",
+  "doubleClickMain.installMods": "installing mods",
+  "doubleClickMain.installModsUrl": "https://docs.fabricmc.net/players/installing-mods",
+  "doubleClickMain.message1": "This is not the correct way to run clientcommands.",
+  "doubleClickMain.message2": "Clientcommands is a Minecraft mod. Follow the Fabric guidance for %s and %s.",
+  "doubleClickMain.unableToOpenLink": "Unable to Open Link",
+
   "enchCrack.addInfo": "Add Info",
   "enchCrack.bookshelfCount": "Bookshelf Count: %s",
   "enchCrack.bookshelfCount.actual": "Actual Bookshelf Count: %s",
@@ -395,7 +417,9 @@
   "playerManip.reset.anvil": "Anvil Used",
   "playerManip.reset.baneOfArthropods": "Hit Arthropod with Bane of Arthropods",
   "playerManip.reset.consume": "Consumed",
+  "playerManip.reset.consumeStatusEffects": "Consumed Item with Status Effects",
   "playerManip.reset.crossbow": "Crossbow Used",
+  "playerManip.reset.desync": "Desync Detected",
   "playerManip.reset.drink": "Drunk",
   "playerManip.reset.dropItem": "Dropped Item",
   "playerManip.reset.enchanting": "Enchanted Item",
@@ -417,6 +441,7 @@
   "playerManip.reset.soulSpeed": "Soul Speed Used",
   "playerManip.reset.sprint": "Sprinted",
   "playerManip.reset.swim": "Swum",
+  "playerManip.reset.teleport": "Randomly Teleported",
   "playerManip.reset.unbreaking": "Unbreaking Item Used",
   "playerManip.reset.xp": "XP Orb Collected",
   "playerManip.serverBrandWarning": "Warning: the server you are playing on is modded. RNG features in this mod are not guaranteed to work!",

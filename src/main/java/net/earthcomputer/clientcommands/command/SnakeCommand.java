@@ -1,32 +1,33 @@
 package net.earthcomputer.clientcommands.command;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
 import net.earthcomputer.clientcommands.interfaces.ISafeZoneScreen;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import org.joml.Vector2i;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.LinkedList;
 import java.util.ListIterator;
 import java.util.Random;
 
-import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.*;
+import static net.earthcomputer.clientcommands.command.ClientCommandHelper.*;
 
 public class SnakeCommand {
     public static void register(CommandDispatcher<FabricClientCommandSource> dispatcher) {
-        dispatcher.register(literal("csnake")
+        dispatcher.register(command("snake")
                 .executes(ctx -> snake(ctx.getSource())));
     }
 
@@ -79,8 +80,8 @@ class SnakeGameScreen extends Screen implements ISafeZoneScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-        super.extractRenderState(graphics, mouseX, mouseY, a);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
 
         int startX = (this.width - BOARD_SIZE) / 2;
         int startY = (this.height - BOARD_SIZE) / 2;
@@ -89,7 +90,7 @@ class SnakeGameScreen extends Screen implements ISafeZoneScreen {
         MutableComponent score = Component.translatable("snakeGame.score", this.snake.size());
         graphics.centeredText(minecraft.font, score, this.width / 2, startY - 10, 0xff_ffffff);
 
-        graphics.blit(RenderPipelines.GUI_TEXTURED, GRID_TEXTURE, startX, startY, 0, 0, BOARD_SIZE, BOARD_SIZE, BOARD_SIZE, BOARD_SIZE);
+        graphics.blit(GuiPipeline.TEXTURED, GRID_TEXTURE, startX, startY, 0, 0, BOARD_SIZE, BOARD_SIZE, BOARD_SIZE, BOARD_SIZE);
         int scaleX = MAX_X + 1;
         int scaleY = MAX_Y + 1;
         graphics.fill(startX + this.apple.x() * scaleX, startY + this.apple.y() * scaleY, startX + this.apple.x() * scaleX + scaleX, startY + this.apple.y() * scaleY + scaleY, 0xff_f52559);
@@ -100,13 +101,13 @@ class SnakeGameScreen extends Screen implements ISafeZoneScreen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (minecraft.options.keyUp.matches(event) || event.key() == GLFW.GLFW_KEY_UP) {
+        if (minecraft.options.keyUp.matches(event) || event.key() == InputConstants.KEY_UP) {
             return this.setDirection(Direction.NORTH);
-        } else if (minecraft.options.keyLeft.matches(event) || event.key() == GLFW.GLFW_KEY_LEFT) {
+        } else if (minecraft.options.keyLeft.matches(event) || event.key() == InputConstants.KEY_LEFT) {
             return this.setDirection(Direction.WEST);
-        } else if (minecraft.options.keyDown.matches(event) || event.key() == GLFW.GLFW_KEY_DOWN) {
+        } else if (minecraft.options.keyDown.matches(event) || event.key() == InputConstants.KEY_DOWN) {
             return this.setDirection(Direction.SOUTH);
-        } else if (minecraft.options.keyRight.matches(event) || event.key() == GLFW.GLFW_KEY_RIGHT) {
+        } else if (minecraft.options.keyRight.matches(event) || event.key() == InputConstants.KEY_RIGHT) {
             return this.setDirection(Direction.EAST);
         }
         return super.keyPressed(event);
@@ -117,7 +118,7 @@ class SnakeGameScreen extends Screen implements ISafeZoneScreen {
         this.snake.addFirst(new Vector2i(head.x() + this.direction.getStepX(), head.y() + this.direction.getStepZ()));
         this.lastMoved = this.direction;
         if (this.checkGameOver()) {
-            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.OCELOT_DEATH, 1));
+            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(Holder.direct(SoundEvents.OCELOT_DEATH)));
             this.onClose();
             return;
         }
@@ -141,7 +142,7 @@ class SnakeGameScreen extends Screen implements ISafeZoneScreen {
     private void checkApple() {
         Vector2i head = this.snake.getFirst();
         if (head.equals(this.apple)) {
-            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.GENERIC_EAT, 1));
+            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.GENERIC_EAT));
             do {
                 this.apple = new Vector2i(random.nextInt(MAX_X + 1), random.nextInt(MAX_Y + 1));
             } while (this.snake.contains(this.apple));

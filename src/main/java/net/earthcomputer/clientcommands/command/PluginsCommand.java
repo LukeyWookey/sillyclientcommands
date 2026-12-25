@@ -11,11 +11,12 @@ import net.minecraft.network.chat.Component;
 import java.util.stream.Collectors;
 
 import static com.mojang.brigadier.arguments.StringArgumentType.*;
+import static net.earthcomputer.clientcommands.command.ClientCommandHelper.*;
 import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.*;
 
 public class PluginsCommand {
     public static void register(CommandDispatcher<FabricClientCommandSource> dispatcher) {
-        dispatcher.register(literal("cplugins")
+        dispatcher.register(command("plugins")
             .executes(ctx -> getPlugins(ctx.getSource()))
             .then(literal("partial")
                 .then(argument("partial", greedyString())
@@ -44,7 +45,7 @@ public class PluginsCommand {
     }
 
     private static int getPluginsFromDispatcher(FabricClientCommandSource source) {
-        String plugins = source.getClient().getConnection().getCommands().getRoot().getChildren().stream()
+        String plugins = source.getClient().getConnection().commandSuggestions().dispatcher.getRoot().getChildren().stream()
             .map(CommandNode::getName)
             .filter(name -> name.contains(":"))
             .map(name -> name.substring(0, name.indexOf(":")))

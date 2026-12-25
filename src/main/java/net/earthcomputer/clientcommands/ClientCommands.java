@@ -7,15 +7,18 @@ import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.mojang.logging.LogUtils;
 import dev.xpple.betterconfig.api.BetterConfigAPI;
 import dev.xpple.betterconfig.api.ModConfigBuilder;
+import dev.xpple.betterconfig.api.ModConfigSide;
 import dev.xpple.simplewaypoints.api.SimpleWaypointsAPI;
 import net.earthcomputer.clientcommands.command.*;
 import net.earthcomputer.clientcommands.event.ClientConnectionEvents;
+import net.earthcomputer.clientcommands.features.ChorusManipulation;
 import net.earthcomputer.clientcommands.features.CommandExecutionCustomPayload;
 import net.earthcomputer.clientcommands.features.EnchantmentCracker;
 import net.earthcomputer.clientcommands.features.FishingCracker;
 import net.earthcomputer.clientcommands.features.PlayerRandCracker;
 import net.earthcomputer.clientcommands.features.Relogger;
 import net.earthcomputer.clientcommands.features.ServerBrandManager;
+import net.earthcomputer.clientcommands.features.ServerPermissions;
 import net.earthcomputer.clientcommands.features.Waypoints;
 import net.earthcomputer.clientcommands.render.RenderQueue;
 import net.fabricmc.api.ClientModInitializer;
@@ -41,7 +44,7 @@ public class ClientCommands implements ClientModInitializer {
     private static final Logger LOGGER = LogUtils.getLogger();
     public static final Path CONFIG_DIR = FabricLoader.getInstance().getConfigDir().resolve("clientcommands");
     private static final Set<String> clientcommandsCommands = new HashSet<>();
-    private static final Set<String> COMMANDS_TO_NOT_SEND_TO_SERVER = Set.of("cwe", "cnote"); // could contain private information
+    private static final Set<String> COMMANDS_TO_NOT_SEND_TO_SERVER = Set.of("we", "note"); // could contain private information
 
     public static boolean scrambleWindowTitle = false;
 
@@ -64,7 +67,7 @@ public class ClientCommands implements ClientModInitializer {
             LOGGER.error("Failed to create config dir", e);
         }
 
-        new ModConfigBuilder<>("clientcommands", Configs.class).build();
+        new ModConfigBuilder<>("clientcommands", Configs.class).setSide(ModConfigSide.CLIENT).build();
         ClientConnectionEvents.DISCONNECT.register(() -> {
             if (!Relogger.isRelogging) {
                 BetterConfigAPI.getInstance().getModConfig("clientcommands").resetTemporaryConfigs();
@@ -80,10 +83,14 @@ public class ClientCommands implements ClientModInitializer {
 
         // Events
         ClientCommandRegistrationCallback.EVENT.register(ClientCommands::registerCommands);
+        ChorusManipulation.registerEvents();
+        Donate.registerEvents();
+        FindItemCommand.registerEvents();
         EnchantmentCracker.registerEvents();
         FishingCracker.registerEvents();
         PlayerRandCracker.registerEvents();
         ServerBrandManager.registerEvents();
+        ServerPermissions.registerEvents();
     }
 
     private static void setupScrambleWindowTitle() {
@@ -111,11 +118,16 @@ public class ClientCommands implements ClientModInitializer {
         StringReader reader = new StringReader(command);
         reader.skipWhitespace();
         String theCommand = reader.readUnquotedString();
-        if (clientcommandsCommands.contains(theCommand) && !COMMANDS_TO_NOT_SEND_TO_SERVER.contains(theCommand)) {
+        if (clientcommandsCommands.contains(theCommand) && !isCommandNotToSendToServer(theCommand)) {
             if (ClientPlayNetworking.canSend(CommandExecutionCustomPayload.TYPE)) {
                 ClientPlayNetworking.send(new CommandExecutionCustomPayload(command));
             }
         }
+    }
+
+    private static boolean isCommandNotToSendToServer(String commandName) {
+        String prefix = Configs.getCommandPrefix();
+        return commandName.startsWith(prefix) && COMMANDS_TO_NOT_SEND_TO_SERVER.contains(commandName.substring(prefix.length()));
     }
 
     public static boolean isClientcommandsCommand(String commandName) {
@@ -125,40 +137,49 @@ public class ClientCommands implements ClientModInitializer {
     public static void registerCommands(CommandDispatcher<FabricClientCommandSource> dispatcher, CommandBuildContext context) {
         Set<String> existingCommands = getCommands(dispatcher);
 
+        // alias the config command if the prefix has changed
+        if (!"c".equals(Configs.getCommandPrefix())) {
+            // workaround https://github.com/Mojang/brigadier/issues/46 by registering subcommand now
+            var cconfig = dispatcher.register(net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal("cconfig")
+                .then(net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal("clientcommands")));
+            dispatcher.register(ClientCommandHelper.command("config").redirect(cconfig));
+        }
+
         AliasCommand.register(dispatcher);
-        AreaStatsCommand.register(dispatcher, context);
+        AreaStatsCommand.register(dispatcher);
         AuditMixinsCommand.register(dispatcher);
         BookCommand.register(dispatcher);
         BuildInfoCommand.register(dispatcher);
         CalcCommand.register(dispatcher);
-        CalcStackCommand.register(dispatcher, context);
+        CalcStackCommand.register(dispatcher);
         CallbackCommand.register(dispatcher);
         ChessCommand.register(dispatcher);
         CDebugCommand.register(dispatcher);
-        CEnchantCommand.register(dispatcher, context);
+        CEnchantCommand.register(dispatcher);
         CFunctionCommand.register(dispatcher);
         CGameModeCommand.register(dispatcher);
-        CGiveCommand.register(dispatcher, context);
+        CGiveCommand.register(dispatcher);
         ChorusCommand.register(dispatcher);
         ConnectFourCommand.register(dispatcher);
-        CParticleCommand.register(dispatcher, context);
+        CParticleCommand.register(dispatcher);
         CPlaySoundCommand.register(dispatcher);
         CrackRNGCommand.register(dispatcher);
-        CreativeTabCommand.register(dispatcher, context);
+        CreativeTabCommand.register(dispatcher);
         CStopSoundCommand.register(dispatcher);
         CTeleportCommand.register(dispatcher);
-        CTellRawCommand.register(dispatcher, context);
+        CTellRawCommand.register(dispatcher);
         CTimeCommand.register(dispatcher);
-        CTitleCommand.register(dispatcher, context);
-        FindBlockCommand.register(dispatcher, context);
+        CTitleCommand.register(dispatcher);
+        FindBiomeCommand.register(dispatcher);
+        FindBlockCommand.register(dispatcher);
         FindCommand.register(dispatcher);
-        FindItemCommand.register(dispatcher, context);
-        FishCommand.register(dispatcher, context);
+        FindItemCommand.register(dispatcher);
+        FishCommand.register(dispatcher);
         FovCommand.register(dispatcher);
         FramerateCommand.register(dispatcher);
         GammaCommand.register(dispatcher);
         GetDataCommand.register(dispatcher);
-        GhostBlockCommand.register(dispatcher, context);
+        GhostBlockCommand.register(dispatcher);
         GlowCommand.register(dispatcher);
         HotbarCommand.register(dispatcher);
         KitCommand.register(dispatcher);
@@ -174,7 +195,7 @@ public class ClientCommands implements ClientModInitializer {
         PluginsCommand.register(dispatcher);
         PosCommand.register(dispatcher);
         PostEffectCommand.register(dispatcher);
-        PredictBrushablesCommand.register(dispatcher);
+        PredictLootCommand.register(dispatcher);
         RelogCommand.register(dispatcher);
         RenderCommand.register(dispatcher);
         ReplyCommand.register(dispatcher);
@@ -185,7 +206,7 @@ public class ClientCommands implements ClientModInitializer {
         StartupCommand.register(dispatcher);
         TaskCommand.register(dispatcher);
         TicTacToeCommand.register(dispatcher);
-        TooltipCommand.register(dispatcher, context);
+        TooltipCommand.register(dispatcher);
         TranslateCommand.register(dispatcher);
         UsageTreeCommand.register(dispatcher);
         UuidCommand.register(dispatcher);
@@ -199,6 +220,7 @@ public class ClientCommands implements ClientModInitializer {
         boolean registerChatCommand = calendar.get(Calendar.MONTH) == Calendar.APRIL && calendar.get(Calendar.DAY_OF_MONTH) == 1;
         registerChatCommand |= CHAT_COMMAND_USERS.contains(String.valueOf(Minecraft.getInstance().getUser().getProfileId()));
         registerChatCommand |= Boolean.getBoolean("clientcommands.debugChatCommand");
+        registerChatCommand &= "c".equals(Configs.getCommandPrefix());
         if (registerChatCommand) {
             ChatCommand.register(dispatcher);
         }
